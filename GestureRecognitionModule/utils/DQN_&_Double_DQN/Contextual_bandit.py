@@ -23,14 +23,14 @@ class DQN(nn.Module):
 
         self.fc = nn.Sequential(
             nn.Linear(self.input_dim, self.input_dim * 2),
-            # nn.Dropout(0.2),
+            nn.Dropout(0.2),
             nn.ReLU(),
             nn.Linear(self.input_dim * 2, self.input_dim * 4),
-            # nn.Dropout(0.2),
+            nn.Dropout(0.2),
             nn.ReLU(),
             nn.Linear(self.input_dim * 4, self.input_dim * 2),
-            # nn.Dropout(0.2),
-            # nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.ReLU(),
             nn.Linear(self.input_dim * 2, self.output_dim)
         )
         '''
@@ -66,28 +66,36 @@ class DQNAgent:
 
         #creating 2 model
         #Model that chose the actions
-        self.model = DQN(48, env.action_space.n).to(self.device)
+        self.model = DQN(126, env.action_space.n).to(self.device)
         #Target that evaluate the actions
-        self.target_model = DQN(48, env.action_space.n).to(self.device)
+
+        '''
+        self.target_model = DQN(126, env.action_space.n).to(self.device)
 
         # hard copy model parameters to target model parameters
         for target_param, param in zip(self.model.parameters(), self.target_model.parameters()):
             target_param.data.copy_(param)
-
+        '''
         self.optimizer = torch.optim.Adam(self.model.parameters())
 
 
-    def get_action(self, state, eps=0.20, forced_action=None):
+    def get_action(self, state, eps=0.20, forced_action=None,Prob=False):
         state = torch.FloatTensor(state).float().unsqueeze(0).to(self.device)
         real_action_prob=0
-        #GUIDED ACTION
-        if forced_action is not None:
+
+        #GUIDED PROB ACTION
+        if forced_action is not None and Prob:
+            real_action_prob=0.5
+
+        #GUIDED FULL
+        elif forced_action is not None and Prob==False:
             real_action_prob=2
 
         qvals = self.model.forward(state)
         action = np.argmax(qvals.cpu().detach().numpy())
         random_value = np.random.rand()
         if random_value < eps and real_action_prob != 2:
+
             return self.env.action_space.sample()
         elif random_value < real_action_prob:
             return forced_action
@@ -143,12 +151,12 @@ class DQNAgent:
         curr_Q = self.model(states).gather(1, actions.view(-1, 1))
 
         # Compute next Q values from target model
-        next_Q = self.target_model(next_states)
-        max_next_Q = torch.max(next_Q, dim=1, keepdim=True)[0]
+        #next_Q = self.target_model(next_states)
+        #max_next_Q = torch.max(next_Q, dim=1, keepdim=True)[0]
 
         # Compute expected Q values
-        expected_Q = rewards + (1 - dones) * self.gamma * max_next_Q
-        #expected_Q = rewards
+        #expected_Q = rewards + (1 - dones) * self.gamma * max_next_Q
+        expected_Q = rewards
         # Compute the MSE loss
         loss = F.mse_loss(curr_Q, expected_Q.detach())
 
@@ -161,11 +169,11 @@ class DQNAgent:
         self.optimizer.zero_grad()
         loss.backward()
         self.optimizer.step()
-
+        '''
         # target network update
         for target_param, param in zip(self.target_model.parameters(), self.model.parameters()):
             target_param.data.copy_(self.tau * param + (1 - self.tau) * target_param)
-
+        '''
 
 
 def plot_rewards_line(epoch_rewards):
@@ -190,7 +198,7 @@ def save_training_log_csv(df_log: pd.DataFrame, train_dataset_path: str, batchsi
     train_dataset_name = os.path.splitext(os.path.basename(train_dataset_path))[0]
     additional_info = addinfo
     # Costruisci il nome finale del CSV
-    csv_filename = f"{additional_info}_{script_name}_{train_dataset_name}_batch{batchsize}.csv"
+    csv_filename = f"{additional_info}_{script_name}_batch{batchsize}.csv"
 
     # Salva il DataFrame in CSV
     df_log.to_csv(csv_filename, index=False)
@@ -234,7 +242,8 @@ def validate(epoch,elapsed_time,dataset_test,agent):
 
 
 #retrieving features and labels
-labels,features=retrieve_dataset_pd(r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\HGMSD_12.csv")
+labels,features=retrieve_dataset_pd(
+    r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\utils\DQN_&_Double_DQN\MarcoSmiles MediaPipe\dataset_train.csv")
 #creating env for MarcoSmiles
 env = MS_env(features,labels)
 
@@ -304,9 +313,9 @@ for i in range(5, 0, -1):
 
 
 log_data=[]
-def train(batch,epochs,guided):
+def train(batch,epochs,guided,prob):
     agent = DQNAgent(env)
-    dataset_test_path= r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\TestDataset12.csv"
+    dataset_test_path= r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\utils\DQN_&_Double_DQN\MarcoSmiles MediaPipe\dataset_test.csv"
 
     start_time=time.time()
     elapsed_training_time = 0
@@ -321,10 +330,13 @@ def train(batch,epochs,guided):
             for step in range(max_steps):
                 if(guided):
                     action = agent.get_action(state,forced_action=env.get_correct_action())
-                    addinfo="FULL_GUIDED_"
+                    addinfo="FULL_GUIDED"
                 else:
                     action = agent.get_action(state)
-                    addinfo = "NO_GUIDED_mul_step_notarget"
+                    addinfo = "CLASSIC"
+                if (guided) and prob:
+                    action = agent.get_action(state, forced_action=env.get_correct_action(),Prob=True)
+                    addinfo = "PROB_GUIDED"
 
                 next_state, reward, done, _ = env.step(action)
                 #print(state, "-", action, "-", reward, "-", next_state, "-", done, )
@@ -380,13 +392,16 @@ def train(batch,epochs,guided):
 
 
 batchs=[64,128,256]
-'''for bs in batchs:
-    #GUIDED ONE
-    log_data = []
-    train(bs,20,True)
-'''
 for bs in batchs:
-    #NOT GUIDED
+    #CLASSIC
     log_data = []
-    train(bs,20,False)
+    train(bs,20,False,False)
+for bs in batchs:
+    #PROB GUIDED
+    log_data = []
+    train(bs,20,True,True)
+for bs in batchs:
+    #Full GUided
+    log_data = []
+    train(bs,20,True,False)
 

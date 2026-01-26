@@ -9,7 +9,7 @@ class MS_env(gym.Env):
 
         # Observation space 48 float value (24 for each hand)
         self.observation_space = gym.spaces.Tuple((
-            gym.spaces.Box(low=0, high=1, shape=(48,), dtype=np.float32),
+            gym.spaces.Box(low=0, high=1, shape=(126,), dtype=np.float32),
         ))
 
         #Action discrete (select note)
@@ -46,7 +46,7 @@ class MS_env(gym.Env):
 
         else:
             reward = 0
-            done=False
+            done=True
 
        
         return self.state, reward, done, {}

@@ -90,6 +90,8 @@ def Plot(keyword):
         prefix, suffix = split_name(nome_file)
         if prefix_comune is None:
             prefix_comune = prefix
+            
+
         # Plot accuracy vs tempo
         ax1.plot(df["time_sec"], df["accuracy"], label=nome_file, color=colors[i])
 
@@ -110,6 +112,10 @@ def Plot(keyword):
     ax2.legend()
     fig.suptitle(f"Results for {prefix_comune}", fontsize=14)
 
+    ax1.set_ylim(0, 1)
+    ax2.set_ylim(0, 1)
+
+
     plt.tight_layout(rect=[0, 0.03, 1, 0.95])
 
     plt.savefig(prefix_comune,dpi=300,bbox_inches='tight')
@@ -119,7 +125,7 @@ def Plot(keyword):
     save_stats(stats,titolo_tabella=prefix_comune)
 
 
-keyword=['GUIDED',]
+keyword=['CLASSIC',]
 
 for k in keyword:
     Plot(k)

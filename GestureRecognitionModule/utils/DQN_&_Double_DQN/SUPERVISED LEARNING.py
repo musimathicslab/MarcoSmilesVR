@@ -17,7 +17,7 @@ log_data=[]
 # --- Dataset sintetico ---
 class IncrementalDataset(Dataset):
     def __init__(self, X=None, y=None):
-        self.X = torch.tensor(X, dtype=torch.float32) if X is not None else torch.empty((0, 48))
+        self.X = torch.tensor(X, dtype=torch.float32) if X is not None else torch.empty((0, 126))
         self.y = torch.tensor(y, dtype=torch.long) if y is not None else torch.empty((0,), dtype=torch.long)
 
     def __len__(self):
@@ -32,21 +32,21 @@ class IncrementalDataset(Dataset):
 
 # --- Rete semplice ---
 class SimpleNet(nn.Module):
-    def __init__(self, input_dim=48, num_classes=12):
+    def __init__(self, input_dim=126, num_classes=12):
         super().__init__()
 
         self.input_dim= input_dim
         self.output_dim= num_classes
         self.net = nn.Sequential(
             nn.Linear(self.input_dim, self.input_dim * 2),
-            #nn.Dropout(0.2),
+            nn.Dropout(0.2),
             nn.ReLU(),
             nn.Linear(self.input_dim * 2, self.input_dim*4),
-            #nn.Dropout(0.2),
+            nn.Dropout(0.2),
             nn.ReLU(),
             nn.Linear(self.input_dim*4, self.input_dim * 2),
-            #nn.Dropout(0.2),
-            #nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.ReLU(),
             nn.Linear(self.input_dim*2 , self.output_dim)
         )
     def forward(self, x):
@@ -163,7 +163,7 @@ def save_training_log_csv(df_log: pd.DataFrame, train_dataset_path: str, batchsi
 def main(batchsize, epochs,retry_final):
     start_time = time.time()
 
-    dataset_path= r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\HGMSD_12.csv"
+    dataset_path= r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\utils\DQN_&_Double_DQN\MarcoSmilesRoccoPagliaruloTest\dataset_train.csv"
     print(torch.cuda.is_available())
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -173,11 +173,11 @@ def main(batchsize, epochs,retry_final):
     streaming_dataset = IncrementalDataset()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = SimpleNet(input_dim=48, num_classes=12).to(device)
+    model = SimpleNet(input_dim=126, num_classes=12).to(device)
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=1e-3)
 
-    step_size = 500
+    step_size = 128
     num_epochs = epochs
     batch_size = batchsize
     total_samples = len(full_dataset)
@@ -242,7 +242,8 @@ def main(batchsize, epochs,retry_final):
                 print("Accuracy per classe:")
                 for c in sorted(acc.keys()):
                     print(f"  Classe {c:02d}: {acc[c]:.2%}")
-                valuating_phase(model,r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\TestDataset12.csv",device,i,time.time()-start_time)
+                valuating_phase(model,
+                                r"C:\Users\Daniele\Documents\GitHub\MarcoSmilesVR\GestureRecognitionModule\utils\DQN_&_Double_DQN\MarcoSmilesRoccoPagliaruloTest\dataset_test.csv", device, i, time.time() - start_time)
 
     print(log_data)
     df_log = pd.DataFrame(log_data)
@@ -285,7 +286,7 @@ if __name__ == "__main__":
     batchsizes = [64, 128, 256, 512]
     for bs in batchsizes:
         log_data = []
-        main(batchsize=bs, epochs=10, retry_final=500)
+        main(batchsize=bs, epochs=100, retry_final=1)
 
 
     elapsed = time.time() - start_time
